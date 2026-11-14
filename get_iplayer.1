@@ -283,6 +283,9 @@ Filter episode list to include only programmes where <search> (regex or comma\-s
 \fB\-\-command, \-c <command>
 User command to run after successful recording of programme. Use substitution parameters in command string (see docs for list).
 .TP
+\fB\-\-command\-options <options>
+Extra arguments appended to the post-recording command (\-\-command, \-\-command\-tv or \-\-command\-radio) before substitution parameters are applied. Ignored if no user command is set. Intended for setting per\-PVR\-search arguments without overriding the command, eg. a specific bitrate for reencoding.
+.TP
 \fB\-\-command\-radio <command>
 User command to run after successful recording of radio programme. Use substitution parameters in command string (see docs for list). Overrides \-\-command.
 .TP

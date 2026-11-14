@@ -138,6 +138,7 @@ my $opt_format = {
 
 	# Output
 	command		=> [ 1, "c|command=s", 'Output', '--command, -c <command>', "User command to run after successful recording of programme. Use substitution parameters in command string (see docs for list)."],
+	commandoptions	=> [ 1, "commandoptions|command-options=s", 'Output', '--command-options <options>', "Extra arguments appended to the user command (--command, --command-tv, --command-radio) before substitution parameters are applied. Ignored if no user command is set. Intended for setting per-PVR-search arguments without overriding the command."],
 	credits		=> [ 1, "credits!", 'Output', '--credits', "Download programme credits, if available."],
 	creditsonly		=> [ 1, "creditsonly|credits-only!", 'Output', '--credits-only', "Only download programme credits, if available."],
 	cuesheet		=> [ 1, "cuesheet|cue-sheet!", 'Output', '--cuesheet', "Create cue sheet (.cue file) for programme, if data available. Radio programmes only. Cue sheet will be very inaccurate and will required further editing. Cue sheet may require addition of UTF-8 BOM (byte-order mark) for some applications to identify encoding."],
@@ -4016,6 +4017,9 @@ sub mode_ver_download_retry_loop {
 			# Run post-record command if a stream was written
 			my $command = $opt->{"command".$prog->{type}} || $opt->{command};
 			if ( $command && ! $opt->{nowrite} ) {
+				# Add extra command options to the end of the command string, if specified
+				$command .= " $opt->{commandoptions}" if defined $opt->{commandoptions} && $opt->{commandoptions} ne '';
+				# Run the post-record command
 				$prog->run_user_command( $command );
 			}
 			$prog->report() if $opt->{pvr};
