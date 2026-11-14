@@ -5603,6 +5603,15 @@ sub get_metadata {
 	$prog->{qualities} = $qualities;
 	$prog->{qualitysizes} = $quality_sizes;
 
+	# Include the PVR search name and file (if applicable) so `command` scripts can be configured
+	my $pvr_name = Pvr->getvar('pvr_name');
+	if ( defined $pvr_name ) {
+		$prog->{pvrname} = main::decode_fs($pvr_name);
+		$prog->{pvrfile} = main::decode_fs(File::Spec->catfile(Pvr->getvar('pvr_dir'), $pvr_name));
+	} else {
+		$prog->{pvrname} = $prog->{pvrfile} = '';
+	}
+
 	# check at least one version available
 	if ( keys %{ $prog->{verpids} } == 0 ) {
 		main::logger "WARNING: No media streams found for requested programme versions and recording quality.\n";
@@ -9159,6 +9168,8 @@ sub run {
 		delete $opt->{nowarnmoderemap};
 
 		my $failcount = 0;
+		# Expose search name for <pvrname> and <pvrfile>
+		$pvr->setvar('pvr_name', $name);
 		if ( $pvr->{$name}->{pid} ) {
 			my @pids = split( /,/, $pvr->{$name}->{pid} );
 			$failcount = main::download_pid_matches( $hist, main::find_pid_matches( $hist, @pids ) );
@@ -9166,6 +9177,7 @@ sub run {
 		} else {
 			$failcount = main::download_matches( $hist, main::find_matches( $hist, @search_args ) );
 		}
+		$pvr->setvar('pvr_name', undef);
 		# If this is a one-off queue entry then delete the PVR entry upon successful recording(s)
 		if ( $name =~ /^ONCE_/ && ! $failcount && ! $opt->{test} ) {
 			$pvr->del( $name );
