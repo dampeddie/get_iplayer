@@ -283,6 +283,9 @@ Filter episode list to include only programmes where <search> (regex or comma\-s
 \fB\-\-command, \-c <command>
 User command to run after successful recording of programme. Use substitution parameters in command string (see docs for list).
 .TP
+\fB\-\-command\-env\-vars <NAME=value|<param> ...>
+Environment variables to set for the user command, as space\-separated NAME=value pairs. Values may be quoted as in a shell and may contain substitution parameters, which are not escaped. A bare substitution parameter such as <episode> sets GETIPLAYER_EPISODE to its value. Ignored if no user command is set.
+.TP
 \fB\-\-command\-options <options>
 Extra arguments appended to the post-recording command (\-\-command, \-\-command\-tv or \-\-command\-radio) before substitution parameters are applied. Ignored if no user command is set. Intended for setting per\-PVR\-search arguments without overriding the command, eg. a specific bitrate for reencoding.
 .TP

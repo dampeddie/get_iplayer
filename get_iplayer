@@ -58,6 +58,7 @@ use POSIX qw(strftime);
 use POSIX qw(:termios_h);
 use strict;
 #use warnings;
+use Text::ParseWords;
 use Time::Local;
 use Unicode::Normalize;
 use URI;
@@ -139,6 +140,7 @@ my $opt_format = {
 	# Output
 	command		=> [ 1, "c|command=s", 'Output', '--command, -c <command>', "User command to run after successful recording of programme. Use substitution parameters in command string (see docs for list)."],
 	commandoptions	=> [ 1, "commandoptions|command-options=s", 'Output', '--command-options <options>', "Extra arguments appended to the user command (--command, --command-tv, --command-radio) before substitution parameters are applied. Ignored if no user command is set. Intended for setting per-PVR-search arguments without overriding the command."],
+	commandenvvars  => [ 1, "commandenvvars|command-env-vars=s", 'Output', '--command-env-vars <NAME=value|<param> ...>', "Environment variables to set for post-recording user commands, as space-separated NAME=value pairs. Values may be quoted as in a shell and may contain substitution parameters, which are not escaped. A bare substitution parameter such as <episode> sets GETIPLAYER_EPISODE to its value. Ignored if no user command is set."],
 	credits		=> [ 1, "credits!", 'Output', '--credits', "Download programme credits, if available."],
 	creditsonly		=> [ 1, "creditsonly|credits-only!", 'Output', '--credits-only', "Only download programme credits, if available."],
 	cuesheet		=> [ 1, "cuesheet|cue-sheet!", 'Output', '--cuesheet', "Create cue sheet (.cue file) for programme, if data available. Radio programmes only. Cue sheet will be very inaccurate and will required further editing. Cue sheet may require addition of UTF-8 BOM (byte-order mark) for some applications to identify encoding."],
@@ -4510,6 +4512,48 @@ sub run_user_command {
 	# Substitute the fields for the PID (and sanitize for double-quoted shell use)
 	$command = $prog->substitute( $command, 4 );
 
+	# Set extra environment variables (substituted without escaping)
+	my %env;
+	if ( defined $opt->{commandenvvars} && $opt->{commandenvvars} =~ m/\S/ ) {
+		# Parse with whitespace as delimiter, and somewhat deal with quotes
+		my @pairs = Text::ParseWords::shellwords( $opt->{commandenvvars} );
+		main::logger "WARNING: Could not parse --command-env-vars (unbalanced quotes?): $opt->{commandenvvars}\n" unless @pairs;
+
+		for my $pair ( @pairs ) {
+			my ($name, $value);
+
+			if ( $pair =~ m/\A([A-Za-z_][A-Za-z0-9_]*)=(.*)\z/s ) {
+				# key=value pair, where key is an allowable sh identifier (same rule as Dotenv)
+				# and value can contain placeholders
+				( $name, $value ) = ( $1, $prog->substitute( $2, 2 ) );
+			}
+
+			elsif ( $pair =~ m/\A<([A-Za-z0-9]+)>\z/s ) {
+				# Bare <key> exports that substitution parameter as GETIPLAYER_<KEY>
+				my $key = lc $1;
+				$name = 'GETIPLAYER_'.uc $key;
+				if ( $name =~ /^GETIPLAYER_(OUTPUT|PROFILE|DEFAULTS)$/ ) {
+					main::logger "WARNING: Ignoring --command-env-vars entry '$pair': $name is reserved\n";
+					next;
+				}
+				$value = $prog->substitute( "<$key>", 2 );
+				if ( $value eq "<$key>" ) {
+					main::logger "WARNING: Ignoring --command-env-vars entry '$pair': unknown substitution parameter\n";
+					next;
+				}
+			}
+
+			if ( defined $name ) {
+				$env{$name} = $value;
+				main::logger "INFO: Command environment: $name=$value\n" if $opt->{verbose};
+			} else {
+				main::logger "WARNING: Ignoring invalid --command-env-vars entry: '$pair'\n";
+			}
+		}
+	}
+
+	local @ENV{ keys %env } = map { main::encode_cl( $_ ) } values %env;
+
 	# run command
 	main::logger "INFO: Running user command\n";
 	main::logger "INFO: Running command '$command'\n" if $opt->{verbose};
@@ -4517,7 +4561,7 @@ sub run_user_command {
 
 	main::logger "ERROR: Command Exit Code: $exit_value\n" if $exit_value;
 	main::logger "INFO: Command succeeded\n" if $opt->{verbose} && ! $exit_value;
-				return 0;
+	return 0;
 }
 
 # %type
